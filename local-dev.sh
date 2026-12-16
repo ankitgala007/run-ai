@@ -2293,8 +2293,13 @@ PYEOF
     helm repo add bitnami       https://charts.bitnami.com/bitnami             2>/dev/null || true
     helm repo add codecentric   https://codecentric.github.io/helm-charts       2>/dev/null || true
     helm repo add unleash       https://docs.getunleash.io/helm-charts           2>/dev/null || true
+    # The filter can exit 1 on an empty output, so read helm's own status.
+    local dep_status=0
     helm dependency build "${cp_chart}" 2>&1 \
-      | grep -v '^Saving\|^Deleting\|^$' || true
+      | grep -v '^Saving\|^Deleting\|^$' || dep_status=${PIPESTATUS[0]}
+    if (( dep_status != 0 )); then
+      die "helm dependency build failed for ${cp_chart} (see the helm output above). A 401 from a chart registry usually means a stale login in Helm's registry config: run 'helm registry logout <registry>' and retry."
+    fi
   else
     log "All chart tarballs present locally — skipping helm dep build"
   fi
